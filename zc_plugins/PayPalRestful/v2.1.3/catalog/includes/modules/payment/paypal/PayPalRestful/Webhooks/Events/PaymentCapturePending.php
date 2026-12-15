@@ -31,7 +31,7 @@ class PaymentCapturePending extends WebhookHandlerContract
         // Instantiate paypalr module to load its language strings for status messages
         $this->loadCorePaymentModuleAndLanguageStrings();
 
-        $txnID = $this->data['resource']['id'] ?? null;
+        $txnID = $this->dataString('resource.id');
         $oID = GetPayPalOrderTransactions::getOrderIdFromPayPalTxnId($txnID);
 
         if (empty($oID)) {
@@ -45,8 +45,8 @@ class PaymentCapturePending extends WebhookHandlerContract
         $ppr_txns->syncPaypalTxns();
 
         // Update order-status records noting what's happened
-        $summary = $this->data['summary'];
-        $amount = $this->data['resource']['amount']['value'];
+        $summary = $this->dataString('summary');
+        $amount = $this->dataString('resource.amount.value');
         $comments =
             "Notice: CAPTURE PENDING. Trans ID: $txnID \n" .
             "Amount: $amount\n$summary\n";
@@ -56,7 +56,7 @@ class PaymentCapturePending extends WebhookHandlerContract
 
         // Notify merchant via email
         $this->paymentModule->sendAlertEmail(MODULE_PAYMENT_PAYPALR_ALERT_SUBJECT_ORDER_ATTN, $comments . "\n" .
-            sprintf(MODULE_PAYMENT_PAYPALR_ALERT_ORDER_CREATION, $oID, $this->data['resource']['status'])
+            sprintf(MODULE_PAYMENT_PAYPALR_ALERT_ORDER_CREATION, $oID, $this->dataString('resource.status'))
         );
     }
 }

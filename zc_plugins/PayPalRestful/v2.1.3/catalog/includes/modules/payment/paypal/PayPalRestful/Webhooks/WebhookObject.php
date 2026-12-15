@@ -27,7 +27,8 @@ class WebhookObject
         if (empty($this->rawBody)) {
             return;
         }
-        $this->jsonBody = \json_decode($this->rawBody, true);
+        $decoded = \json_decode($this->rawBody, true);
+        $this->jsonBody = \is_array($decoded) ? $decoded : [];
     }
 
     /**

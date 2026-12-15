@@ -31,7 +31,7 @@ class PaymentCaptureReversed extends WebhookHandlerContract
         // Instantiate paypalr module to load its language strings for status messages
         $this->loadCorePaymentModuleAndLanguageStrings();
 
-        $txnID = $this->data['resource']['id'] ?? null;
+        $txnID = $this->dataString('resource.id');
         $oID = GetPayPalOrderTransactions::getOrderIdFromPayPalTxnId($txnID);
 
         if (empty($oID)) {
@@ -45,12 +45,12 @@ class PaymentCaptureReversed extends WebhookHandlerContract
         $ppr_txns->syncPaypalTxns();
 
         // Update order-status records noting what's happened
-        $summary = $this->data['summary'];
-        $amount = $this->data['resource']['amount']['value'];
+        $summary = $this->dataString('summary');
+        $amount = $this->dataString('resource.amount.value');
         $comments =
             "Notice: REFUNDED/REVERSED. Trans ID: $txnID \n" .
             "Amount: $amount\n$summary\n";
-        $admin_message = $this->data['summary'] . "\n" . ($this->data['resource']['note_to_payer'] ?? '');
+        $admin_message = $this->dataString('summary') . "\n" . $this->dataString('resource.note_to_payer');
         $status = (int)zen_config('MODULE_PAYMENT_PAYPALR_REFUNDED_STATUS_ID');
         $status = ($status > 0) ? $status : 1;
 
@@ -60,7 +60,7 @@ class PaymentCaptureReversed extends WebhookHandlerContract
         // Notify merchant via email
         zen_update_orders_history($oID, $admin_message, 'webhook', -1, -2);
         $this->paymentModule->sendAlertEmail(MODULE_PAYMENT_PAYPALR_ALERT_SUBJECT_ORDER_ATTN, $comments . "\n" .
-            sprintf(MODULE_PAYMENT_PAYPALR_ALERT_ORDER_CREATION, $oID, $this->data['resource']['status'])
+            sprintf(MODULE_PAYMENT_PAYPALR_ALERT_ORDER_CREATION, $oID, $this->dataString('resource.status'))
         );
     }
 }
