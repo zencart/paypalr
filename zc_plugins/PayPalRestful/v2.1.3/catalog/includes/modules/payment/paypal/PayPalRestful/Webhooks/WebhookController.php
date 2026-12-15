@@ -25,14 +25,17 @@ class WebhookController
         defined('TABLE_PAYPAL_WEBHOOKS') or define('TABLE_PAYPAL_WEBHOOKS', DB_PREFIX . 'paypal_webhooks');
 
         // Inspect and collect webhook details
-        $request_method = $_SERVER['REQUEST_METHOD'];
+        $request_method = is_string($_SERVER['REQUEST_METHOD'] ?? null) ? $_SERVER['REQUEST_METHOD'] : 'GET';
         $request_headers = getallheaders() ?: [];
         $request_body = file_get_contents('php://input') ?: '';
         $json_body = json_decode($request_body, true);
-        $user_agent = $_SERVER['HTTP_USER_AGENT'] ?? '';
-        $event = $json_body['event_type'] ?? '(event not determined)';
-        $summary = $json_body['summary'] ?? '(summary not determined)';
-        $logIdentifier = $json_body['id'] ?? $json_body['event_type'] ?? '';
+        if (!is_array($json_body)) {
+            $json_body = [];
+        }
+        $user_agent = is_string($_SERVER['HTTP_USER_AGENT'] ?? null) ? $_SERVER['HTTP_USER_AGENT'] : '';
+        $event = $this->scalarString($json_body['event_type'] ?? null, '(event not determined)');
+        $summary = $this->scalarString($json_body['summary'] ?? null, '(summary not determined)');
+        $logIdentifier = $this->scalarString($json_body['id'] ?? ($json_body['event_type'] ?? null), '');
 
         // Create logger, just for logging to /logs directory
         $this->ppr_logger = new Logger($logIdentifier);
@@ -89,7 +92,7 @@ class WebhookController
          * the other is ignored (0 affected rows) and returns early.
          */
         $this->createDatabaseTable();
-        $webhook_id = substr((string)($json_body['id'] ?? ''), 0, 64);
+        $webhook_id = substr($this->scalarString($json_body['id'] ?? null, ''), 0, 64);
         if ($webhook_id !== '' && $this->alreadyProcessed($webhook_id)) {
             $this->ppr_logger->write("ppr_webhook DUPLICATE event ignored (webhook_id: $webhook_id).", false, 'before');
             return true;
@@ -132,6 +135,14 @@ class WebhookController
     }
 
     /**
+     * Coerce a decoded-JSON value to a safe string for logging/storage.
+     */
+    protected function scalarString(mixed $value, string $default = ''): string
+    {
+        return is_scalar($value) ? (string)$value : $default;
+    }
+
+    /**
      * Convert string to Studly/CamelCase, using space, dot, hyphen, underscore as word break indicators
      */
     protected function strToStudly(string $value, array $dividers = ['.', '-', '_']): string
@@ -153,10 +164,13 @@ class WebhookController
         global $db;
 
         $json_body = json_decode($request_body, true);
+        if (!is_array($json_body)) {
+            $json_body = [];
+        }
 
         $sql_data_array = [
-            'webhook_id' => substr($json_body['id'] ?? '(webhook id not determined)', 0, 64),
-            'event_type' => substr($json_body['event_type'] ?? '(event not determined)', 0, 64),
+            'webhook_id' => substr($this->scalarString($json_body['id'] ?? null, '(webhook id not determined)'), 0, 64),
+            'event_type' => substr($this->scalarString($json_body['event_type'] ?? null, '(event not determined)'), 0, 64),
             'user_agent' => substr($user_agent, 0, 192),
             'request_method' => substr($request_method, 0, 32),
             'request_headers' => \json_encode($request_headers ?? []),
