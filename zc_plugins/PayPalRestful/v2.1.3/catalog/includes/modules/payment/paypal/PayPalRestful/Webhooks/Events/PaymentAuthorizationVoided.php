@@ -35,7 +35,7 @@ class PaymentAuthorizationVoided extends WebhookHandlerContract
         // Instantiate paypalr module to load its language strings for status messages
         $this->loadCorePaymentModuleAndLanguageStrings();
 
-        $txnID = $this->data['resource']['id'] ?? null;
+        $txnID = $this->dataString('resource.id');
         $oID = GetPayPalOrderTransactions::getOrderIdFromPayPalTxnId($txnID);
 
         if (empty($oID)) {
@@ -49,8 +49,8 @@ class PaymentAuthorizationVoided extends WebhookHandlerContract
         $ppr_txns->syncPaypalTxns();
 
         // Update order-status records noting what's happened
-        $summary = $this->data['summary'];
-        $amount = $this->data['resource']['amount']['value'];
+        $summary = $this->dataString('summary');
+        $amount = $this->dataString('resource.amount.value');
         $comments =
             "Notice: VOIDED. Trans ID: $txnID \n" .
             "Amount: $amount\n$summary\n";

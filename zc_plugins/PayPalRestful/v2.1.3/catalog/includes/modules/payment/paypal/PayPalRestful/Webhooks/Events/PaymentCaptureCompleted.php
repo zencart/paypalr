@@ -41,7 +41,7 @@ class PaymentCaptureCompleted extends WebhookHandlerContract
         // Instantiate paypalr module to load its language strings for status messages
         $this->loadCorePaymentModuleAndLanguageStrings();
 
-        $txnID = $this->data['resource']['id'] ?? null;
+        $txnID = $this->dataString('resource.id');
         $oID = GetPayPalOrderTransactions::getOrderIdFromPayPalTxnId($txnID);
 
         if (empty($oID)) {
@@ -95,14 +95,14 @@ class PaymentCaptureCompleted extends WebhookHandlerContract
         }
 
         // Update order-status records noting what's happened
-        $summary = $this->data['summary'];
+        $summary = $this->dataString('summary');
 
-        $amount = $this->data['resource']['amount']['value'];
+        $amount = $this->dataString('resource.amount.value');
         $comments =
             "Notice: FUNDS CAPTURED. Trans ID: $txnID \n" .
             "Amount: $amount\n$summary\n";
 
-        if ($this->data['resource']['final_capture'] === false) {
+        if ($this->dataValue('resource.final_capture') === false) {
             $admin_message = MODULE_PAYMENT_PAYPALR_PARTIAL_CAPTURE;
             $status = -1;
         } else {
@@ -117,7 +117,7 @@ class PaymentCaptureCompleted extends WebhookHandlerContract
         // Notify merchant via email
         zen_update_orders_history($oID, $admin_message, 'webhook', -1, -2);
         $this->paymentModule->sendAlertEmail(MODULE_PAYMENT_PAYPALR_ALERT_SUBJECT_ORDER_ATTN, $comments . "\n" .
-            sprintf(MODULE_PAYMENT_PAYPALR_ALERT_ORDER_CREATION, $oID, $this->data['resource']['status'])
+            sprintf(MODULE_PAYMENT_PAYPALR_ALERT_ORDER_CREATION, $oID, $this->dataString('resource.status'))
         );
 
         // -----
