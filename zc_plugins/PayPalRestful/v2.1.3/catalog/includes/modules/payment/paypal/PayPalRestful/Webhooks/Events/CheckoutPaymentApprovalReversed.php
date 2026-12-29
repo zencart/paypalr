@@ -41,9 +41,11 @@ class CheckoutPaymentApprovalReversed extends WebhookHandlerContract
 
 
         // Instantiate paypalr module to load its language strings for status messages
-        $this->loadCorePaymentModuleAndLanguageStrings();
+        if (!$this->loadCorePaymentModuleAndLanguageStrings()) {
+            return;
+        }
 
-        $oID = GetPayPalOrderTransactions::getOrderIdFromPayPalTxnId($this->data['resource']['order_id'] ?? null);
+        $oID = GetPayPalOrderTransactions::getOrderIdFromPayPalTxnId($this->dataString('resource.order_id'));
 
         if (empty($oID)) {
             $this->log->write("\n\n---\nNOTICE: Order ID lookup returned no results.\n\n");
@@ -56,7 +58,7 @@ class CheckoutPaymentApprovalReversed extends WebhookHandlerContract
         $ppr_txns->syncPaypalTxns();
 
         // Update order-status records noting what's happened
-        $summary = $this->data['summary'];
+        $summary = $this->dataString('summary');
         $comments = "Notice: PAYMENT REVERSAL. Order ID: $oID \n$summary\n";
         $admin_message = MODULE_PAYMENT_PAYPALR_CAPTURE_ERROR;
         // downgrade order status to payment-pending

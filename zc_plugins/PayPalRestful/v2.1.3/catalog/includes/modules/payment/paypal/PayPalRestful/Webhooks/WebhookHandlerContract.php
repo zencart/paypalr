@@ -33,21 +33,57 @@ abstract class WebhookHandlerContract
     {
         $this->webhook = $webhook;
         $this->data = $this->webhook->getJsonBody();
-        $this->eventType = $this->data['event_type'];
+        $this->eventType = $this->dataString('event_type');
 
         $this->log = new Logger();
+    }
+
+    /**
+     * Fetch a nested value from the decoded webhook body using dot notation
+     * (e.g. 'resource.amount.value'). Returns $default when any segment is
+     * missing or not an array.
+     */
+    protected function dataValue(string $path, mixed $default = null): mixed
+    {
+        $value = $this->data;
+        foreach (explode('.', $path) as $key) {
+            if (!is_array($value) || !array_key_exists($key, $value)) {
+                return $default;
+            }
+            $value = $value[$key];
+        }
+        return $value;
+    }
+
+    /**
+     * Fetch a nested value as a string, substituting $default for
+     * missing or non-scalar values.
+     */
+    protected function dataString(string $path, string $default = ''): string
+    {
+        $value = $this->dataValue($path);
+        return is_scalar($value) ? (string)$value : $default;
     }
 
     abstract public function action(): void;
 
     /**
      * Instantiate paypalr payment module, including its language string dependencies.
+     *
+     * Returns false (and logs why) when the module could not be loaded; callers must
+     * stop there, since every handler relies on $this->paymentModule afterward.
      */
-    protected function loadCorePaymentModuleAndLanguageStrings(): void
+    protected function loadCorePaymentModuleAndLanguageStrings(): bool
     {
         require DIR_WS_CLASSES . 'payment.php';
         $payment_modules = new \payment ('paypalr');
-        $this->paymentModule = $GLOBALS[$payment_modules->selected_module];
+        $selected_module = $payment_modules->selected_module ?? '';
+        if ($selected_module === '' || !(($GLOBALS[$selected_module] ?? null) instanceof \paypalr)) {
+            $this->log->write("\n\n---\nERROR: paypalr payment module could not be loaded; {$this->eventType} webhook not processed.\n\n");
+            return false;
+        }
+        $this->paymentModule = $GLOBALS[$selected_module];
+        return true;
     }
 
     /**
