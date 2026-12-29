@@ -34,10 +34,21 @@ class Helpers
 
     public static function convertPayPalDatePay2Db(string $paypal_date): string
     {
+        // -----
+        // Hand the timestamp over as it stands. PayPal sends RFC 3339, which DateTime
+        // parses directly, and both the fractional seconds and the numeric UTC offset
+        // that the format allows carry meaning. Reducing the string to digits, '-' and
+        // ':' beforehand turned '.' and '+' into spaces, which made a timestamp carrying
+        // either of them unparseable.
+        //
+        // Where the string carries its own offset, DateTime honours it and ignores the
+        // $fromTz argument; where it carries none, $fromTz's default of UTC applies, as
+        // before.
+        //
         if (!function_exists('convertToLocalTimeZone')) {
-            return self::convertToLocalTimeZone(trim(preg_replace('/[^0-9-:]/', ' ', $paypal_date)));
+            return self::convertToLocalTimeZone($paypal_date);
         } else {
-            return convertToLocalTimeZone(trim(preg_replace('/[^0-9-:]/', ' ', $paypal_date)));
+            return convertToLocalTimeZone($paypal_date);
         }
     }
 
