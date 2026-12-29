@@ -12,7 +12,7 @@
  * @license https://www.zen-cart.com/license/2_0.txt GNU Public License V2.0
  * @version $Id: lat9 2026 Mar 17 New in v2.2.1 $
  *
- * Last updated: v2.1.0
+ * Last updated: v2.1.3
  */
 namespace PayPalRestful\Api;
 
@@ -465,8 +465,8 @@ class PayPalRestfulApi extends ErrorInfo
         $parameters = ['url' => $url, 'event_types' => $events];
 
         $response = $this->curlPost("v1/notifications/webhooks", $parameters);
+        $err = $this->getErrorInfo();
         if ($response === false) {
-            $err = $this->getErrorInfo();
             if ($err['errNum'] === 400 && $err['name'] === 'WEBHOOK_URL_ALREADY_EXISTS') {
                 // Failed to set, so inquire and store registered ID
                 $response = $this->curlGet("v1/notifications/webhooks/");
@@ -474,7 +474,7 @@ class PayPalRestfulApi extends ErrorInfo
                     $this->log->write("ALERT: Webhooks could not be registered. Unable to listen for notifications.", true);
                     return;
                 }
-                foreach ($response['webhooks'] as $webhook) {
+                foreach ($response['webhooks'] ?? [] as $webhook) {
                     if ($webhook['url'] === $url) {
                         $webhook_id = $webhook['id'];
                         break;
@@ -483,6 +483,11 @@ class PayPalRestfulApi extends ErrorInfo
             }
         } else {
             $webhook_id = $response['id'];
+        }
+
+        if (empty($webhook_id)) {
+            $this->log->write("ALERT: PayPal did not register the webhooks ({$err['errNum']}, {$err['name']}). Unable to listen for notifications.", true);
+            return;
         }
 
         // store the resulting webhook registration ID for later reference
@@ -600,7 +605,7 @@ class PayPalRestfulApi extends ErrorInfo
             // None remembered internally, but let's also check if any are registered at PayPal for our URL, and remove them.
             $response = $this->curlGet("v1/notifications/webhooks/");
             if ($response !== false) {
-                foreach ($response['webhooks'] as $webhook) {
+                foreach ($response['webhooks'] ?? [] as $webhook) {
                     if ($webhook['url'] === $url) {
                         $this->curlDelete("v1/notifications/webhooks/" . $webhook['id']);
                     }
