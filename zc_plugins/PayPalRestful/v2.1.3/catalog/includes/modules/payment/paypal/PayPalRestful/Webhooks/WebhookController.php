@@ -32,10 +32,12 @@ class WebhookController
         $user_agent = $_SERVER['HTTP_USER_AGENT'] ?? '';
         $event = $json_body['event_type'] ?? '(event not determined)';
         $summary = $json_body['summary'] ?? '(summary not determined)';
-        $logIdentifier = $json_body['id'] ?? $json_body['event_type'] ?? '';
+        $logIdentifier = (string)($json_body['id'] ?? $json_body['event_type'] ?? '');
 
-        // Create logger, just for logging to /logs directory
-        $this->ppr_logger = new Logger($logIdentifier);
+        // Create logger, just for logging to /logs directory. Until the webhook is
+        // verified its id is attacker-controlled, so everything logged before then
+        // goes to the shared daily webhook log rather than a file named by the sender.
+        $this->ppr_logger = new Logger();
 
         // Enable logging, if enabled via configuration
         if (str_starts_with(zen_config('MODULE_PAYMENT_PAYPALR_DEBUGGING', 'Off'), 'Log')) {
@@ -73,6 +75,11 @@ class WebhookController
             return false;
         }
 
+        // Verified, so the event's own id can now name its log; repeat the request there
+        // so the per-event log stands on its own.
+        $this->ppr_logger->write("\n\n" . 'webhook verification passed; continuing in per-event log for ' . Logger::sanitizeLogName($logIdentifier), false, 'before');
+        $this->ppr_logger->useWebhookLogFor($logIdentifier);
+        $this->ppr_logger->write("ppr_webhook ($event, $user_agent, $request_method) starts.\n" . Logger::logJSON($json_body), true);
         $this->ppr_logger->write("\n\n" . 'webhook verification passed', false, 'before');
 
         /**

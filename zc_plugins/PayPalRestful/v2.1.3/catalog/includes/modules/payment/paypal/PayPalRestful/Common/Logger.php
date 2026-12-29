@@ -34,13 +34,13 @@ class Logger
         // Using the same log-file name for each page-load.
         // If it's already set, simply return.
         //
-        if (isset(self::$debugLogFile)) {
+        if (!empty(self::$debugLogFile)) {
             return;
         }
         
         if (!empty($current_page_base) && \str_contains($current_page_base, 'webhook')) {
-            $logfile_suffix = 'webhook-' . $uniqueName;
-            $logfile_suffix = trim($logfile_suffix, '-');
+            self::$debugLogFile = self::webhookLogFile($uniqueName);
+            return;
         } elseif (IS_ADMIN_FLAG === false) {
             $logfile_suffix = 'c-' . ($_SESSION['customer_id'] ?? 'na') . '-' . Helpers::getCustomerNameSuffix();
         } else {
@@ -51,6 +51,38 @@ class Logger
             }
         }
         self::$debugLogFile = DIR_FS_LOGS . '/paypalr-' . $logfile_suffix . '-' . date('Ymd') . '.log';
+    }
+
+    // -----
+    // Switch this page-load's log (shared by every Logger instance) to the
+    // per-event webhook log. Call this only once the webhook has passed
+    // verification: before that, the identifier is whatever the sender chose.
+    //
+    public function useWebhookLogFor(string $uniqueName): void
+    {
+        self::$debugLogFile = self::webhookLogFile($uniqueName);
+    }
+
+    public function getLogFile(): string
+    {
+        return self::$debugLogFile;
+    }
+
+    protected static function webhookLogFile(string $uniqueName): string
+    {
+        $logfile_suffix = trim('webhook-' . self::sanitizeLogName($uniqueName), '-');
+        return DIR_FS_LOGS . '/paypalr-' . $logfile_suffix . '-' . date('Ymd') . '.log';
+    }
+
+    // -----
+    // Reduce a caller-supplied name to characters that are safe in a filename,
+    // and harmless if the filename is later shown in a web page. PayPal's event
+    // ids (WH-1AB23456CD789012E-3FG45678HI901234J) and event types
+    // (PAYMENT.CAPTURE.COMPLETED) pass through unchanged.
+    //
+    public static function sanitizeLogName(string $name): string
+    {
+        return substr(preg_replace('/[^A-Za-z0-9._-]/', '', $name) ?? '', 0, 64);
     }
 
     public function enableDebug(): void
