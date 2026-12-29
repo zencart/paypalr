@@ -33,7 +33,9 @@ class PaymentAuthorizationVoided extends WebhookHandlerContract
 
 
         // Instantiate paypalr module to load its language strings for status messages
-        $this->loadCorePaymentModuleAndLanguageStrings();
+        if (!$this->loadCorePaymentModuleAndLanguageStrings()) {
+            return;
+        }
 
         $txnID = $this->dataString('resource.id');
         $oID = GetPayPalOrderTransactions::getOrderIdFromPayPalTxnId($txnID);

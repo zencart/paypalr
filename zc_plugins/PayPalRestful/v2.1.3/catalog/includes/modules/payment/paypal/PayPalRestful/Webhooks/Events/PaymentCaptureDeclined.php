@@ -28,7 +28,9 @@ class PaymentCaptureDeclined extends WebhookHandlerContract
         $this->log->write('PAYMENT.CAPTURE.DECLINED - action() triggered');
 
         // Instantiate paypalr module to load its language strings for status messages
-        $this->loadCorePaymentModuleAndLanguageStrings();
+        if (!$this->loadCorePaymentModuleAndLanguageStrings()) {
+            return;
+        }
 
         $txnID = $this->dataString('resource.supplementary_data.related_ids.order_id');
         $oID = GetPayPalOrderTransactions::getOrderIdFromPayPalTxnId($txnID);

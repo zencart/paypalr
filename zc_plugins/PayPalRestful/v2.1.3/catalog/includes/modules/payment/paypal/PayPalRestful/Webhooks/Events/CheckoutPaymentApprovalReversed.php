@@ -41,7 +41,9 @@ class CheckoutPaymentApprovalReversed extends WebhookHandlerContract
 
 
         // Instantiate paypalr module to load its language strings for status messages
-        $this->loadCorePaymentModuleAndLanguageStrings();
+        if (!$this->loadCorePaymentModuleAndLanguageStrings()) {
+            return;
+        }
 
         $oID = GetPayPalOrderTransactions::getOrderIdFromPayPalTxnId($this->dataString('resource.order_id'));
 

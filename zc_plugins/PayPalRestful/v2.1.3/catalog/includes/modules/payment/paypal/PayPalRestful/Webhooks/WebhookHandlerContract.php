@@ -69,15 +69,21 @@ abstract class WebhookHandlerContract
 
     /**
      * Instantiate paypalr payment module, including its language string dependencies.
+     *
+     * Returns false (and logs why) when the module could not be loaded; callers must
+     * stop there, since every handler relies on $this->paymentModule afterward.
      */
-    protected function loadCorePaymentModuleAndLanguageStrings(): void
+    protected function loadCorePaymentModuleAndLanguageStrings(): bool
     {
         require DIR_WS_CLASSES . 'payment.php';
         $payment_modules = new \payment ('paypalr');
         $selected_module = $payment_modules->selected_module ?? '';
-        if ($selected_module !== '' && isset($GLOBALS[$selected_module]) && $GLOBALS[$selected_module] instanceof \paypalr) {
-            $this->paymentModule = $GLOBALS[$selected_module];
+        if ($selected_module === '' || !(($GLOBALS[$selected_module] ?? null) instanceof \paypalr)) {
+            $this->log->write("\n\n---\nERROR: paypalr payment module could not be loaded; {$this->eventType} webhook not processed.\n\n");
+            return false;
         }
+        $this->paymentModule = $GLOBALS[$selected_module];
+        return true;
     }
 
     /**
