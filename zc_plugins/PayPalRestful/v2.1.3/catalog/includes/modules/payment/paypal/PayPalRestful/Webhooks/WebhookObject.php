@@ -93,6 +93,10 @@ class WebhookObject
      */
     public function addMetadata(array $metadata): void
     {
-        $this->metadata += $metadata;
+        // -----
+        // The union operator keeps existing keys in place, and, unlike
+        // array_merge(), it does not renumber integer keys.
+        //
+        $this->metadata = $metadata + $this->metadata;
     }
 }
