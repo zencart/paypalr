@@ -5,7 +5,7 @@
  * @copyright Copyright 2003-2026 Zen Cart Development Team
  * @license https://www.zen-cart.com/license/2_0.txt GNU Public License V2.0
  *
- * Last updated: v1.0.3
+ * Last updated: v2.1.3
  */
 
 namespace PayPalRestful\Common;
@@ -65,9 +65,14 @@ class Helpers
     {
         $substr_function = (function_exists('mb_substr')) ? 'mb_substr' : 'substr';
         $log_suffix = $substr_function($_SESSION['customer_first_name'] ?? 'na', 0, 3) . $substr_function($_SESSION['customer_last_name'] ?? 'na', 0, 3);
-        if (function_exists('mb_ereg_replace')) {
-            return mb_ereg_replace('[^a-zA-Z0-9]', '_', $log_suffix);
-        }
-        return preg_replace('/[^a-zA-Z0-9]/', '_', $log_suffix);
+
+        // -----
+        // Note: mb_ereg_replace, which did this until it was deprecated in PHP 8.6,
+        // substituted per character. The /u modifier preserves that; the un-modified
+        // fallback covers malformed UTF-8, for which /u returns null. Malformed input
+        // reaches here only when mbstring is absent, leaving substr() above free to
+        // split a multibyte character.
+        //
+        return preg_replace('/[^a-zA-Z0-9]/u', '_', $log_suffix) ?? preg_replace('/[^a-zA-Z0-9]/', '_', $log_suffix);
     }
 }
